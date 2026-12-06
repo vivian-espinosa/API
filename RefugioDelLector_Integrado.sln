@@ -1,0 +1,27 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RefugiodelLector", "RefugiodelLector\RefugiodelLector.csproj", "{08657454-F4FD-4702-8525-085261CA7EB5}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RefugioApi", "RefugioApi\RefugioApi.csproj", "{BC23F599-9D21-4F7D-AF13-4B52F193DCC1}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{BC23F599-9D21-4F7D-AF13-4B52F193DCC1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{BC23F599-9D21-4F7D-AF13-4B52F193DCC1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{BC23F599-9D21-4F7D-AF13-4B52F193DCC1}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{BC23F599-9D21-4F7D-AF13-4B52F193DCC1}.Release|Any CPU.Build.0 = Release|Any CPU
+		{08657454-F4FD-4702-8525-085261CA7EB5}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{08657454-F4FD-4702-8525-085261CA7EB5}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{08657454-F4FD-4702-8525-085261CA7EB5}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{08657454-F4FD-4702-8525-085261CA7EB5}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+EndGlobal

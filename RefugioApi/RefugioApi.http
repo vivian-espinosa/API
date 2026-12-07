@@ -51,3 +51,30 @@ DELETE {{base}}/productos/0
 Authorization: Bearer {{token}}
 
 
+
+### Clientes
+GET {{base}}/clientes
+Authorization: Bearer {{token}}
+
+### Usuarios (solo administrador)
+GET {{base}}/usuarios
+Authorization: Bearer {{token}}
+
+### Ventas (historial)
+GET {{base}}/ventas
+Authorization: Bearer {{token}}
+
+### Bitácora (solo administrador)
+GET {{base}}/bitacora
+Authorization: Bearer {{token}}
+
+### Ejemplo de categoría nueva (usar nombre único de prueba)
+POST {{base}}/categorias
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"nombre":"Categoria de prueba API","descripcion":"Prueba local"}
+
+### Para POST /ventas usar un producto de prueba con stock suficiente.
+# Body: {"idCliente":null,"detalles":[{"idProducto":17,"cantidad":1,"descuento":0}]}
+# IMPORTANTE: una factura registrada modifica el stock y no puede eliminarse.

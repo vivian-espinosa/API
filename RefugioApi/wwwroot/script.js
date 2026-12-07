@@ -4,6 +4,14 @@
 const API = '';
 const $ = id => document.getElementById(id);
 let token = '';
+let rolActual = '';
+function mostrarModulo(nombre) {
+    if (!token || (['usuarios','bitacora'].includes(nombre) && rolActual !== 'Administrador')) return;
+    document.querySelectorAll('[data-panel]').forEach(p => p.hidden = p.dataset.panel !== nombre);
+    document.querySelectorAll('[data-modulo]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.modulo === nombre)));
+}
+document.querySelectorAll('[data-modulo]').forEach(b => b.addEventListener('click', () => mostrarModulo(b.dataset.modulo)));
+
 let ocupado = false, versionSesion = 0;
 function aviso(mensaje, error = false) {
     $('aviso').textContent = mensaje;
@@ -11,7 +19,10 @@ function aviso(mensaje, error = false) {
     $('aviso').hidden = !mensaje;
 }
 function cerrarLocal() {
-    versionSesion++; token = '';
+    versionSesion++; token = ''; rolActual = '';
+    document.querySelectorAll('[data-admin]').forEach(b => b.hidden = true);
+    document.querySelectorAll('[data-panel] form').forEach(f => f.reset());
+    document.querySelectorAll('[data-panel] tbody').forEach(t => t.replaceChildren());
     $('gestion').hidden = true; $('acceso').hidden = false;
     $('salir').hidden = true; $('usuario').hidden = true; $('usuario').textContent = '';
     $('login').reset(); $('producto').reset(); $('formBuscar').reset();
@@ -80,7 +91,9 @@ $('login').addEventListener('submit', e => {
             });
             if (typeof r.token !== 'string' || !r.token || !r.usuario)
                 throw new Error('Respuesta de inicio de sesión inválida.');
-            token = r.token; $('contrasena').value = '';
+            token = r.token; rolActual = r.usuario.rol; $('contrasena').value = '';
+            document.querySelectorAll('[data-admin]').forEach(b => b.hidden = rolActual !== 'Administrador');
+            mostrarModulo('productos');
             $('usuario').textContent = r.usuario.nombreCompleto + ' | ' + r.usuario.rol;
             $('usuario').hidden = false; $('salir').hidden = false;
             $('acceso').hidden = true; $('gestion').hidden = false;

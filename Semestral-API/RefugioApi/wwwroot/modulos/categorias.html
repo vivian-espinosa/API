@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Categorías | Refugio del Lector</title>
+    <link rel="stylesheet" href="../css/estilos.css?v=menu-icono">
+    <script src="../js/api.js?v=menu-icono" defer>
+</script>
+    <script src="../js/categorias.js?v=independiente" defer></script>
+</head>
+<body data-inicio="../index.html" data-modulo="categorias">
+<header>
+<div class="marca">Refugio del Lector<small>LIBRERÍA Y PAPELERÍA</small>
+</div>
+<div id="usuario" hidden>
+</div>
+<button id="salir" hidden>Cerrar sesión</button>
+</header>
+<nav class="menu-lateral" hidden aria-label="Módulos del sistema">
+        <a href="productos.html"><strong>Productos</strong></a>
+        <a href="categorias.html" aria-current="page"><strong>Categorías</strong></a>
+        <a href="proveedores.html"><strong>Proveedores</strong></a>
+        <a href="clientes.html"><strong>Clientes</strong></a>
+        <a href="ventas.html"><strong>Ventas</strong></a>
+        <a href="usuarios.html" data-admin hidden><strong>Usuarios</strong></a>
+        <a href="bitacora.html" data-admin hidden><strong>Bitácora</strong></a>
+    </nav>
+<main>
+<div id="aviso" role="status" aria-live="polite" hidden>
+</div>
+<p id="cargando" role="status" aria-live="polite" hidden>Procesando solicitud…</p>
+<nav class="navegacion" aria-label="Navegación del módulo">
+<a href="../index.html">Volver al inicio</a>
+</nav>
+
+    <section id="gestion" hidden>
+        <div class="encabezado">
+            <h1>Categorías</h1>
+            <div class="acciones-modulo"><button type="button" id="nuevoRegistro">Nuevo registro</button><button type="button" id="actualizar" class="secundario">Actualizar</button></div>
+        </div>
+        <form id="formularioCrud" class="panel" hidden>
+            <h2 id="tituloCrud">Nuevo registro</h2>
+            <div id="camposCrud"></div>
+            <div class="acciones-modulo"><button type="submit">Guardar</button><button id="cancelarRegistro" class="secundario" type="button">Cancelar</button></div>
+        </form>
+        <section class="panel">
+            <p id="cantidad" aria-live="polite"></p>
+            <div class="tabla tabla-modulo">
+                <table aria-label="Categorías">
+                    <thead><tr>
+                        <th scope="col" data-campo="nombre">Nombre</th>
+                        <th scope="col" data-campo="descripcion">Descripción</th>
+                        <th scope="col">Acciones</th>
+                    </tr></thead>
+                    <tbody id="filas"></tbody>
+                </table>
+            </div>
+        </section>
+    </section>
+</main>
+<footer>Refugio del Lector · Sistema de gestión</footer>
+</body>
+</html>

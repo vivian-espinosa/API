@@ -1,0 +1,54 @@
+@base = http://localhost:5001
+@token = PEGAR_TOKEN_DEL_LOGIN
+@productoId = 0
+
+### Login válido (cuenta de prueba del SQL original)
+POST {{base}}/login
+Content-Type: application/json
+
+{"nombreUsuario":"admin","contrasena":"Admin123*"}
+
+### Login incorrecto: 401
+POST {{base}}/login
+Content-Type: application/json
+
+{"nombreUsuario":"admin","contrasena":"incorrecta"}
+
+### Sin sesión: 401
+GET {{base}}/productos
+
+### Listado: 200
+GET {{base}}/productos
+Authorization: Bearer {{token}}
+
+### Categorías
+GET {{base}}/categorias
+Authorization: Bearer {{token}}
+
+### Proveedores
+GET {{base}}/proveedores
+Authorization: Bearer {{token}}
+
+### Crear: 201 (verificar IDs de categoría y proveedor antes)
+POST {{base}}/productos
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"codigo":"PRUEBA-API","nombre":"Producto de prueba","tipoProducto":"Papeleria","precioVenta":10.50,"stock":5,"idCategoria":4,"idProveedor":3,"esSujetoImpuesto":false,"tasaImpuesto":0}
+
+### Obtener inexistente: 404
+GET {{base}}/productos/2147483647
+Authorization: Bearer {{token}}
+
+### Editar (poner el ID devuelto en POST en productoId): 204
+PUT {{base}}/productos/{{productoId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"codigo":"PRUEBA-API","nombre":"Producto de prueba editado","tipoProducto":"Papeleria","precioVenta":12.50,"stock":8,"idCategoria":4,"idProveedor":3,"esSujetoImpuesto":false,"tasaImpuesto":0}
+
+### Desactivar (usar el ID de prueba en productoId): 204
+DELETE {{base}}/productos/{{productoId}}
+Authorization: Bearer {{token}}
+
+

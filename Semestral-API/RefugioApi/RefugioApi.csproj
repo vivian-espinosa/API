@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <NuGetAudit>true</NuGetAudit>
+    <NuGetAuditMode>all</NuGetAuditMode>
+    <RootNamespace>RefugioApi</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Swagger UI para probar la API desde el navegador -->
+    <PackageReference Include="Swashbuckle.AspNetCore" Version="6.9.0" />
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="6.1.7" />
+    <!-- Referencia directa para corregir la dependencia transitiva vulnerable 9.0.4. -->
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="9.0.23" />
+    <!-- Decodificación y recodificación de imágenes JPG/PNG; biblioteca MIT. -->
+    <PackageReference Include="SkiaSharp" Version="4.155.3" />
+  </ItemGroup>
+
+</Project>

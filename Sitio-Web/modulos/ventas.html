@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Ventas | Refugio del Lector</title>
+    <link rel="stylesheet" href="../css/estilos.css?v=ventas-formulario">
+    <script src="../js/api.js?v=ventas-formulario" defer>
+</script>
+    <script src="../js/ventas.js?v=independiente" defer></script>
+</head>
+<body data-inicio="../index.html" data-modulo="ventas">
+<header>
+<div class="marca">Refugio del Lector<small>LIBRERÍA Y PAPELERÍA</small>
+</div>
+<div id="usuario" hidden>
+</div>
+<button id="salir" hidden>Cerrar sesión</button>
+</header>
+<nav class="menu-lateral" hidden aria-label="Módulos del sistema">
+        <a href="productos.html"><strong>Productos</strong></a>
+        <a href="categorias.html"><strong>Categorías</strong></a>
+        <a href="proveedores.html"><strong>Proveedores</strong></a>
+        <a href="clientes.html"><strong>Clientes</strong></a>
+        <a href="ventas.html" aria-current="page"><strong>Ventas</strong></a>
+        <a href="usuarios.html" data-admin hidden><strong>Usuarios</strong></a>
+        <a href="bitacora.html" data-admin hidden><strong>Bitácora</strong></a>
+    </nav>
+<main>
+<div id="aviso" role="status" aria-live="polite" hidden>
+</div>
+<p id="cargando" role="status" aria-live="polite" hidden>Procesando solicitud…</p>
+<nav class="navegacion" aria-label="Navegación del módulo">
+<a href="../index.html">Volver al inicio</a>
+</nav>
+
+    <section id="gestion" hidden>
+        <div class="encabezado">
+            <h1>Ventas</h1>
+            <div class="acciones-modulo"><button type="button" id="nuevaVenta">Nueva venta</button><button type="button" id="actualizar" class="secundario">Actualizar</button></div>
+        </div>
+        <form class="panel formulario-venta" id="formularioVenta" hidden>
+            <h2>Nueva factura</h2>
+            <div class="campo-crud">
+                <label for="clienteVenta">Cliente</label>
+                <select id="clienteVenta"></select>
+            </div>
+            <div id="lineasVenta"></div>
+            <div class="acciones-modulo">
+                <button type="button" id="agregarLinea" class="secundario">Agregar producto</button>
+                <button type="button" id="cancelarVenta" class="secundario">Cancelar</button>
+                <button type="submit">Registrar factura</button>
+            </div>
+        </form>
+        <template id="plantillaLinea">
+            <fieldset class="linea-venta">
+                <legend>Producto</legend>
+                <label>Producto
+                    <select name="producto" required></select>
+                </label>
+                <label>Cantidad
+                    <input name="cantidad" type="number" min="1" step="1" value="1" required>
+                </label>
+                <label>Descuento ($)
+                    <input name="descuento" type="number" min="0" max="99999999.99" step="0.01" value="0" required>
+                </label>
+                <button type="button" class="eliminar">Quitar</button>
+            </fieldset>
+        </template>
+        <section class="panel">
+            <p id="cantidad" aria-live="polite"></p>
+            <div class="tabla tabla-modulo">
+                <table aria-label="Ventas">
+                    <thead><tr>
+                        <th scope="col" data-campo="numeroFactura">Factura</th>
+                        <th scope="col" data-campo="fecha">Fecha</th>
+                        <th scope="col" data-campo="cliente">Cliente</th>
+                        <th scope="col" data-campo="subtotal">Subtotal</th>
+                        <th scope="col" data-campo="impuestoTotal">Impuesto</th>
+                        <th scope="col" data-campo="total">Total</th>
+                    </tr></thead>
+                    <tbody id="filas"></tbody>
+                </table>
+            </div>
+        </section>
+    </section>
+</main>
+<footer>Refugio del Lector · Sistema de gestión</footer>
+</body>
+</html>

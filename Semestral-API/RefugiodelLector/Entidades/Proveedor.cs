@@ -1,0 +1,12 @@
+namespace RefugiodelLector
+{
+    // Aquí van los datos de contacto del proveedor.
+    public class Proveedor
+    {
+        public int IdProveedor { get; set; }
+        public string Nombre { get; set; }
+        public string Telefono { get; set; }
+        public string Correo { get; set; }
+        public string Direccion { get; set; }
+    }
+}

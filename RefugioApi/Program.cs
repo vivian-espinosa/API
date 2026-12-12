@@ -103,7 +103,7 @@ app.UseStaticFiles();
 app.UseSwagger();
 app.UseSwaggerUI(o =>
 {
-    o.InjectJavascript("/swagger-tiempo.js");
+    o.InjectJavascript("/js/swagger-tiempo.js");
     o.UseRequestInterceptor("(request) => { request.signal = AbortSignal.timeout(25000); return request; }");
 });
 
@@ -170,13 +170,13 @@ app.MapGet("/productos", async (string? buscar, Conexion bd, CancellationToken c
 {
     if (buscar?.Length > 100) return Results.BadRequest(new { mensaje = "Búsqueda demasiado larga (máximo 100 caracteres)." });
     return Results.Ok(await LeerProductos(bd, null, buscar, ct));
-}).Produces(200).Produces(400).Produces(401).Produces(503).Produces(504);
+}).WithTags("Productos").Produces(200).Produces(400).Produces(401).Produces(503).Produces(504);
 app.MapGet("/productos/{id}", async (int id, Conexion bd, CancellationToken ct) =>
 {
     if (id <= 0) return Results.BadRequest(new { mensaje = "El ID debe ser un entero positivo." });
     var p = (await LeerProductos(bd, id, null, ct)).FirstOrDefault();
     return p is null ? Results.NotFound(new { mensaje = "Producto no encontrado." }) : Results.Ok(p);
-}).Produces(200).Produces(400).Produces(401).Produces(404).Produces(503).Produces(504);
+}).WithTags("Productos").Produces(200).Produces(400).Produces(401).Produces(404).Produces(503).Produces(504);
 // POST: registrar un producto.
 app.MapPost("/productos", async (Producto nuevo, Conexion bd, HttpContext ctx, Imagenes imagenes, CancellationToken ct) =>
 {
@@ -188,7 +188,7 @@ app.MapPost("/productos", async (Producto nuevo, Conexion bd, HttpContext ctx, I
     Parametros(cmd, nuevo); nuevo.IdProducto = (int)(await cmd.ExecuteScalarAsync(ct))!; nuevo.Activo = true;
     await Registrar(con, transaccion, Usuario(ctx).IdUsuario, "Productos", "Insertar", "Producto creado. ID: " + nuevo.IdProducto, ct);
     await transaccion.CommitAsync(ct); return Results.Created($"/productos/{nuevo.IdProducto}", nuevo);
-}).Produces(201).Produces(400).Produces(401).Produces(409).Produces(503).Produces(504);
+}).WithTags("Productos").Produces(201).Produces(400).Produces(401).Produces(409).Produces(503).Produces(504);
 // PUT: actualizar los datos del producto existente.
 app.MapPut("/productos/{id}", async (int id, Producto datos, Conexion bd, HttpContext ctx, Imagenes imagenes, CancellationToken ct) =>
 {
@@ -201,7 +201,7 @@ app.MapPut("/productos/{id}", async (int id, Producto datos, Conexion bd, HttpCo
     if (await cmd.ExecuteNonQueryAsync(ct) == 0) return Results.NotFound(new { mensaje = "Producto no encontrado." });
     await Registrar(con, transaccion, Usuario(ctx).IdUsuario, "Productos", "Actualizar", "Producto actualizado. ID: " + id, ct);
     await transaccion.CommitAsync(ct); return Results.NoContent();
-}).Produces(204).Produces(400).Produces(401).Produces(404).Produces(409).Produces(503).Produces(504);
+}).WithTags("Productos").Produces(204).Produces(400).Produces(401).Produces(404).Produces(409).Produces(503).Produces(504);
 // DELETE: borrado lógico, igual que en WinForms.
 app.MapDelete("/productos/{id}", async (int id, Conexion bd, HttpContext ctx, CancellationToken ct) =>
 {
@@ -212,7 +212,7 @@ app.MapDelete("/productos/{id}", async (int id, Conexion bd, HttpContext ctx, Ca
     if (await cmd.ExecuteNonQueryAsync(ct) == 0) return Results.NotFound(new { mensaje = "Producto no encontrado." });
     await Registrar(con, transaccion, Usuario(ctx).IdUsuario, "Productos", "Desactivar", "Producto desactivado. ID: " + id, ct);
     await transaccion.CommitAsync(ct); return Results.NoContent();
-}).Produces(204).Produces(400).Produces(401).Produces(404).Produces(409).Produces(503).Produces(504);
+}).WithTags("Productos").Produces(204).Produces(400).Produces(401).Produces(404).Produces(409).Produces(503).Produces(504);
 // Módulos del proyecto original: rutas Minimal API y consultas parametrizadas.
 app.MapGet("/categorias", async (Conexion bd, CancellationToken ct) => Results.Ok(await LeerFilas(bd, "SELECT IdCategoria, IdCategoria AS Id, Nombre, Descripcion FROM Categorias ORDER BY Nombre", null, ct)));
 app.MapGet("/categorias/{id}", async (int id, Conexion bd, CancellationToken ct) => await LeerUno(bd, "SELECT IdCategoria, IdCategoria AS Id, Nombre, Descripcion FROM Categorias WHERE IdCategoria=@id", id, ct));
@@ -408,11 +408,6 @@ static async Task<List<Producto>> LeerProductos(Conexion bd, int? id, string? bu
     await using var r = await cmd.ExecuteReaderAsync(ct);
     while (await r.ReadAsync(ct)) lista.Add(new Producto { IdProducto=(int)r["IdProducto"], Codigo=(string)r["Codigo"], Nombre=(string)r["Nombre"], Descripcion=r["Descripcion"] as string, TipoProducto=(string)r["TipoProducto"], PrecioVenta=(decimal)r["PrecioVenta"], Stock=(int)r["Stock"], IdCategoria=(int)r["IdCategoria"], IdProveedor=(int)r["IdProveedor"], EsSujetoImpuesto=(bool)r["EsSujetoImpuesto"], TasaImpuesto=(decimal)r["TasaImpuesto"], Activo=(bool)r["Activo"], RutaImagen=r["RutaImagen"] as string });
     return lista;
-}
-static async Task<List<object>> LeerOpciones(Conexion bd, string consulta, CancellationToken ct)
-{
-    var lista = new List<object>(); await using var con = bd.CrearConexion(); await con.OpenAsync(ct); using var cmd = Comando(consulta, con); await using var r = await cmd.ExecuteReaderAsync(ct);
-    while (await r.ReadAsync(ct)) lista.Add(new { id=r.GetInt32(0), nombre=r.GetString(1) }); return lista;
 }
 static string? Validar(Producto p, Imagenes imagenes)
 {

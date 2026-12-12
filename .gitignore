@@ -8,3 +8,4 @@
 *.sln.docstates
 .env
 .env.*
+appsettings.Local.json

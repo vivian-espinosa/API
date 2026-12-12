@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Inicio | Refugio del Lector</title>
+    <link rel="stylesheet" href="css/estilos.css">
+    <script src="js/api.js" defer>
+</script>
+    <script src="js/inicio.js" defer>
+</script>
+</head>
+<body data-inicio="index.html">
+<header>
+<div class="marca">Refugio del Lector<small>LIBRERÍA Y PAPELERÍA</small>
+</div>
+<div id="usuario" hidden>
+</div>
+<button id="salir" hidden>Cerrar sesión</button>
+</header>
+<nav class="menu-lateral" hidden aria-label="Módulos del sistema">
+        <a href="modulos/productos.html"><strong>Productos</strong></a>
+        <a href="modulos/categorias.html"><strong>Categorías</strong></a>
+        <a href="modulos/proveedores.html"><strong>Proveedores</strong></a>
+        <a href="modulos/clientes.html"><strong>Clientes</strong></a>
+        <a href="modulos/ventas.html"><strong>Ventas</strong></a>
+        <a href="modulos/usuarios.html" data-admin hidden><strong>Usuarios</strong></a>
+        <a href="modulos/bitacora.html" data-admin hidden><strong>Bitácora</strong></a>
+    </nav>
+<main>
+<div id="aviso" role="status" aria-live="polite" hidden>
+</div>
+<p id="cargando" role="status" aria-live="polite" hidden>Procesando solicitud…</p>
+<section id="acceso" class="panel acceso">
+<span class="etiqueta">ACCESO AL SISTEMA</span>
+<h1>Iniciar sesión</h1>
+<p>Ingresa con tu cuenta de Refugio del Lector.</p>
+<form id="login">
+<label for="nombreUsuario">Usuario</label>
+<input id="nombreUsuario" autocomplete="username" required maxlength="50">
+<label for="contrasena">Contraseña</label>
+<input id="contrasena" type="password" autocomplete="current-password" maxlength="256" required>
+<label class="check"><input id="mostrarContrasena" type="checkbox" aria-controls="contrasena"> Mostrar contraseña</label>
+<button>Ingresar</button>
+</form>
+</section>
+<section id="menu" hidden>
+    <h1>Bienvenida al sistema</h1>
+    <p>Selecciona un módulo en el menú lateral.</p>
+</section>
+</main>
+<footer>Refugio del Lector · Sistema de gestión</footer>
+</body>
+</html>

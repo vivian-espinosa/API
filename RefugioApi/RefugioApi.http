@@ -1,5 +1,6 @@
-@base = https://localhost:7001
+@base = http://localhost:5001
 @token = PEGAR_TOKEN_DEL_LOGIN
+@productoId = 0
 
 ### Login válido (cuenta de prueba del SQL original)
 POST {{base}}/login
@@ -39,18 +40,16 @@ Content-Type: application/json
 GET {{base}}/productos/2147483647
 Authorization: Bearer {{token}}
 
-### Editar (sustituir 0 por ID devuelto en POST): 204
-PUT {{base}}/productos/0
+### Editar (poner el ID devuelto en POST en productoId): 204
+PUT {{base}}/productos/{{productoId}}
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {"codigo":"PRUEBA-API","nombre":"Producto de prueba editado","tipoProducto":"Papeleria","precioVenta":12.50,"stock":8,"idCategoria":4,"idProveedor":3,"esSujetoImpuesto":false,"tasaImpuesto":0}
 
-### Desactivar (sustituir 0 por ID de prueba): 204
-DELETE {{base}}/productos/0
+### Desactivar (usar el ID de prueba en productoId): 204
+DELETE {{base}}/productos/{{productoId}}
 Authorization: Bearer {{token}}
-
-
 
 ### Clientes
 GET {{base}}/clientes

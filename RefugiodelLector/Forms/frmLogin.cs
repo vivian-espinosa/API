@@ -1,77 +1,55 @@
 using System;
+using System.Net.Http;
 using System.Windows.Forms;
 
 namespace RefugiodelLector.Forms
 {
     public partial class frmLogin : Form
     {
+        private bool ocupado;
         public frmLogin()
         {
             InitializeComponent();
+            FormClosing += (sender, e) => { if (ocupado) e.Cancel = true; };
         }
-
         private void chkMostrarContrasena_CheckedChanged(object sender, EventArgs e)
-        {
-            txtContrasena.UseSystemPasswordChar = !chkMostrarContrasena.Checked;
-        }
+        { txtContrasena.UseSystemPasswordChar = !chkMostrarContrasena.Checked; }
 
-        // Se comprueban las credenciales antes de abrir el menú.
-        private void btnIniciarSesion_Click(object sender, EventArgs e)
+        private async void btnIniciarSesion_Click(object sender, EventArgs e)
         {
-            string usuario = txtUsuario.Text.Trim();
-            string contrasena = txtContrasena.Text;
-            if (usuario == "" || contrasena == "")
-            {
-                MessageBox.Show("Escriba su usuario y contraseña.");
-                return;
-            }
+            string usuario = txtUsuario.Text.Trim(), contrasena = txtContrasena.Text;
+            if (string.IsNullOrWhiteSpace(usuario) || string.IsNullOrWhiteSpace(contrasena))
+            { MessageBox.Show("Escriba su usuario y contraseña."); return; }
+            if (ocupado) return;
+            ocupado = true;
+            btnIniciarSesion.Enabled = false; txtUsuario.Enabled = false; txtContrasena.Enabled = false;
+            bool salir = false;
             try
             {
-                UsuarioBD usuarioBD = new UsuarioBD();
-                BitacoraBD bitacoraBD = new BitacoraBD();
-                Usuario cuenta = usuarioBD.ValidarUsuario(usuario, contrasena);
-                if (cuenta == null)
-                {
-                    Bitacora entrada = new Bitacora();
-                    entrada.IdUsuario = null;
-                    entrada.Modulo = "Login";
-                    entrada.Accion = "Login fallido";
-                    entrada.Descripcion = "Credenciales incorrectas o cuenta inactiva.";
-                    bitacoraBD.Registrar(entrada);
-                    MessageBox.Show("Usuario o contraseña incorrectos, o usuario inactivo.");
-                    txtContrasena.Clear();
-                    txtContrasena.Focus();
-                    return;
-                }
-                Bitacora acceso = new Bitacora();
-                acceso.IdUsuario = cuenta.IdUsuario;
-                acceso.Modulo = "Login";
-                acceso.Accion = "Iniciar sesión";
-                acceso.Descripcion = "Inicio de sesión correcto.";
-                bitacoraBD.Registrar(acceso);
+                Sesion.Limpiar();
+                Usuario cuenta = await new UsuarioBD().ValidarUsuario(usuario, contrasena);
                 Sesion.IdUsuarioActual = cuenta.IdUsuario;
                 Sesion.RolActual = cuenta.Rol;
-                this.Hide();
-                using (frmPrincipal principal = new frmPrincipal(cuenta.IdUsuario, cuenta.NombreCompleto, cuenta.Rol))
-                {
-                    principal.ShowDialog();
-                    if (!principal.CerroSesion)
-                    {
-                        this.Close();
-                        return;
-                    }
-                }
                 txtContrasena.Clear();
-                this.Show();
-                txtContrasena.Focus();
+                Hide();
+                using (frmPrincipal principal = new frmPrincipal(cuenta.IdUsuario, cuenta.NombreCompleto, cuenta.Rol))
+                { principal.ShowDialog(); salir = !principal.CerroSesion; }
             }
-            catch (Exception)
+            catch (Exception ex) { if (!IsDisposed) MessageBox.Show(ex.Message); }
+            finally
             {
-                Sesion.IdUsuarioActual = null;
-                Sesion.RolActual = null;
-                this.Show();
-                MessageBox.Show("No se pudo iniciar sesión. Revise el servidor y la base " +
-                    "RefugioDelLector configurados en App.config.");
+                if (!string.IsNullOrEmpty(Sesion.Token))
+                {
+                    try { await ClienteApi.Peticion<object>(HttpMethod.Post, "logout"); }
+                    catch (Exception) { if (!IsDisposed && !salir) MessageBox.Show("Sesión local cerrada. No se pudo confirmar la salida en la API."); }
+                }
+                Sesion.Limpiar();
+                ocupado = false;
+                if (!IsDisposed)
+                {
+                    if (salir) Close();
+                    else { Show(); btnIniciarSesion.Enabled = true; txtUsuario.Enabled = true; txtContrasena.Enabled = true; txtContrasena.Clear(); txtContrasena.Focus(); }
+                }
             }
         }
     }

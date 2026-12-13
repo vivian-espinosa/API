@@ -56,30 +56,8 @@ namespace RefugiodelLector.Forms
             if (Sesion.RolActual == "Administrador") AbrirEnPanel(new frmBitacora());
         }
 
-        // Se registra la salida y se limpian los datos de sesión.
-        private void frmPrincipal_FormClosed(object sender, FormClosedEventArgs e)
-        {
-            if (IdUsuario == 0) return;
-
-            try
-            {
-                Bitacora entrada = new Bitacora();
-                entrada.IdUsuario = IdUsuario;
-                entrada.Modulo = "Login";
-                entrada.Accion = "Cerrar sesión";
-                entrada.Descripcion = CerroSesion ? "Cierre de sesión desde el menú." : "Salida del sistema.";
-                new BitacoraBD().Registrar(entrada);
-            }
-            catch (System.Data.SqlClient.SqlException)
-            {
-                MessageBox.Show("La sesión terminó, pero no se pudo registrar la salida en bitácora.");
-            }
-            finally
-            {
-                Sesion.IdUsuarioActual = null;
-                Sesion.RolActual = null;
-            }
-        }
+        // El formulario de login confirma el cierre con POST /logout.
+        private void frmPrincipal_FormClosed(object sender, FormClosedEventArgs e) { }
 
         // Se cierra la sesión y se vuelve al login.
         private void btnCerrarSesion_Click(object sender, EventArgs e)

@@ -108,7 +108,7 @@ app.UseSwaggerUI(o =>
 });
 
 // Inicio de sesión: se comprueba el hash de la base original.
-app.MapPost("/login", async (InicioSesion datos, Conexion bd, CancellationToken ct) =>
+app.MapPost("/login", async (InicioSesion datos, Conexion bd, HttpContext ctx, CancellationToken ct) =>
 {
     if (string.IsNullOrWhiteSpace(datos.NombreUsuario) || string.IsNullOrWhiteSpace(datos.Contrasena))
         return Results.BadRequest(new { mensaje = "Usuario y contraseña son obligatorios." });
@@ -122,10 +122,14 @@ app.MapPost("/login", async (InicioSesion datos, Conexion bd, CancellationToken 
         if (await lector.ReadAsync(ct) && Seguridad.ComprobarContrasena(datos.Contrasena, (byte[])lector["Sal"], (int)lector["Iteraciones"], (byte[])lector["ContrasenaHash"]))
             usuario = new UsuarioSesion((int)lector["IdUsuario"], (string)lector["NombreCompleto"], (string)lector["Rol"]);
     }
-    if (usuario is null) return Results.Json(new { mensaje = "Credenciales inválidas o usuario inactivo." }, statusCode: 401);
+    if (usuario is null)
+    {
+        await Registrar(con, null, null, "Login", "Login fallido", "Credenciales inválidas o usuario inactivo. " + Origen(ctx), ct);
+        return Results.Json(new { mensaje = "Credenciales inválidas o usuario inactivo." }, statusCode: 401);
+    }
     foreach (var entrada in sesiones) if (entrada.Value.Vence <= DateTimeOffset.UtcNow) sesiones.TryRemove(entrada.Key, out _);
     string token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
-    await Registrar(con, null, usuario.IdUsuario, "Login", "Iniciar sesión", "Inicio de sesión desde API.", ct);
+    await Registrar(con, null, usuario.IdUsuario, "Login", "Iniciar sesión", "Inicio de sesión. " + Origen(ctx), ct);
     if (sesiones.Count >= 1000) return Results.Json(new { mensaje = "Demasiadas sesiones activas." }, statusCode: 429);
     sesiones[token] = new SesionApi(usuario.IdUsuario, DateTimeOffset.UtcNow.AddHours(2));
     return Results.Ok(new { token, usuario });
@@ -161,7 +165,7 @@ app.MapPost("/logout", async (HttpContext ctx, Conexion bd, CancellationToken ct
 {
     sesiones.TryRemove(ObtenerToken(ctx), out _);
     await using var con = bd.CrearConexion(); await con.OpenAsync(ct);
-    await Registrar(con, null, Usuario(ctx).IdUsuario, "Login", "Cerrar sesión", "Cierre de sesión desde API.", ct);
+    await Registrar(con, null, Usuario(ctx).IdUsuario, "Login", "Cerrar sesión", "Cierre de sesión. " + Origen(ctx), ct);
     return Results.NoContent();
 }).Produces(204).Produces(401).Produces(503).Produces(504);
 
@@ -371,7 +375,26 @@ app.MapDelete("/usuarios/{id}", async (int id, Conexion bd, HttpContext ctx, Can
     if (id == Usuario(ctx).IdUsuario) return Results.BadRequest(new { mensaje = "No puede desactivar su propia cuenta." });
     return await EliminarRegistro(bd, ctx, id, "UPDATE Usuarios SET Activo=0 WHERE IdUsuario=@id AND Activo=1", "Usuarios", "Desactivar", ct);
 });
-app.MapGet("/bitacora", async (Conexion bd, CancellationToken ct) => Results.Ok(await LeerFilas(bd, "SELECT TOP (500) b.IdBitacora,b.Fecha,b.IdUsuario,u.NombreUsuario,b.Modulo,b.Accion,b.Descripcion FROM Bitacora b LEFT JOIN Usuarios u ON u.IdUsuario=b.IdUsuario ORDER BY b.IdBitacora DESC", null, ct)));
+app.MapGet("/bitacora", async (DateTime? desde, DateTime? hasta, int? usuario, string? modulo, string? accion, Conexion bd, CancellationToken ct) =>
+{
+    if ((desde.HasValue && hasta.HasValue && desde.Value.Date > hasta.Value.Date) || hasta?.Date == DateTime.MaxValue.Date || usuario < -1 || modulo?.Length > 50 || accion?.Length > 50)
+        return Results.BadRequest(new { mensaje = "Revise las fechas, el usuario y los filtros." });
+    await using var con = bd.CrearConexion(); await con.OpenAsync(ct);
+    using var cmd = Comando("SELECT TOP (500) b.IdBitacora,b.Fecha,b.IdUsuario,u.NombreUsuario,b.Modulo,b.Accion,b.Descripcion FROM Bitacora b LEFT JOIN Usuarios u ON u.IdUsuario=b.IdUsuario " +
+        "WHERE (@desde IS NULL OR b.Fecha>=@desde) AND (@hasta IS NULL OR b.Fecha<@hasta) AND (@usuario=0 OR b.IdUsuario=@usuario OR (@usuario=-1 AND b.IdUsuario IS NULL)) " +
+        "AND (@modulo='' OR b.Modulo=@modulo) AND (@accion='' OR b.Accion=@accion) ORDER BY b.IdBitacora DESC", con);
+    cmd.Parameters.Add("@desde", System.Data.SqlDbType.DateTime2).Value = (object?)desde?.Date ?? DBNull.Value;
+    cmd.Parameters.Add("@hasta", System.Data.SqlDbType.DateTime2).Value = (object?)hasta?.Date.AddDays(1) ?? DBNull.Value;
+    cmd.Parameters.AddWithValue("@usuario", usuario ?? 0);
+    cmd.Parameters.AddWithValue("@modulo", modulo ?? ""); cmd.Parameters.AddWithValue("@accion", accion ?? "");
+    return Results.Ok(await LeerComando(cmd, ct));
+});
+app.MapGet("/bitacora/filtros", async (Conexion bd, CancellationToken ct) =>
+{
+    var modulos = await LeerFilas(bd, "SELECT DISTINCT Modulo FROM Bitacora ORDER BY Modulo", null, ct);
+    var acciones = await LeerFilas(bd, "SELECT DISTINCT Accion FROM Bitacora ORDER BY Accion", null, ct);
+    return Results.Ok(new { modulos, acciones });
+});
 app.MapGet("/bitacora/{id}", async (int id, Conexion bd, CancellationToken ct) => await LeerUno(bd, "SELECT b.IdBitacora,b.Fecha,b.IdUsuario,u.NombreUsuario,b.Modulo,b.Accion,b.Descripcion FROM Bitacora b LEFT JOIN Usuarios u ON u.IdUsuario=b.IdUsuario WHERE b.IdBitacora=@id", id, ct));
 
 // Ventas: registrar una factura y su detalle de forma atómica. El historial no se modifica ni elimina.
@@ -393,11 +416,13 @@ app.Run();
 static SqlCommand Comando(string sql, SqlConnection con, SqlTransaction? tx = null) => new SqlCommand(sql, con, tx) { CommandTimeout = 7 };
 static Task Error(HttpContext ctx, int codigo, string mensaje) => Results.Json(new { mensaje }, statusCode: codigo).ExecuteAsync(ctx);
 static string ObtenerToken(HttpContext ctx) { string cabecera = ctx.Request.Headers.Authorization.ToString(); return cabecera.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? cabecera[7..].Trim() : ""; }
+// Origen declarado para distinguir las demostraciones; no interviene en la autorización.
+static string Origen(HttpContext ctx) => ctx.Request.Headers["X-Cliente"].ToString() == "WinForms" ? "[WinForms]" : "[Web/API]";
 static UsuarioSesion Usuario(HttpContext ctx) => (UsuarioSesion)ctx.Items["Usuario"]!;
-static async Task Registrar(SqlConnection con, SqlTransaction? tx, int id, string modulo, string accion, string descripcion, CancellationToken ct)
+static async Task Registrar(SqlConnection con, SqlTransaction? tx, int? id, string modulo, string accion, string descripcion, CancellationToken ct)
 {
     using var cmd = Comando("INSERT INTO Bitacora (IdUsuario,Modulo,Accion,Descripcion) VALUES (@id,@modulo,@accion,@descripcion)", con, tx);
-    cmd.Parameters.AddWithValue("@id", id); cmd.Parameters.AddWithValue("@modulo", modulo); cmd.Parameters.AddWithValue("@accion", accion); cmd.Parameters.AddWithValue("@descripcion", descripcion); await cmd.ExecuteNonQueryAsync(ct);
+    cmd.Parameters.Add("@id", System.Data.SqlDbType.Int).Value = (object?)id ?? DBNull.Value; cmd.Parameters.AddWithValue("@modulo", modulo); cmd.Parameters.AddWithValue("@accion", accion); cmd.Parameters.AddWithValue("@descripcion", descripcion); await cmd.ExecuteNonQueryAsync(ct);
 }
 static async Task<List<Producto>> LeerProductos(Conexion bd, int? id, string? buscar, CancellationToken ct)
 {
@@ -434,10 +459,14 @@ static void Parametros(SqlCommand cmd, Producto p)
 // Utilidades ADO.NET para los módulos adicionales. Las consultas son fijas y los valores parametrizados.
 static async Task<List<Dictionary<string, object?>>> LeerFilas(Conexion bd, string consulta, int? id, CancellationToken ct)
 {
-    var lista = new List<Dictionary<string, object?>>();
     await using var con = bd.CrearConexion(); await con.OpenAsync(ct);
     using var cmd = Comando(consulta, con);
     if (id.HasValue) cmd.Parameters.AddWithValue("@id", id.Value);
+    return await LeerComando(cmd, ct);
+}
+static async Task<List<Dictionary<string, object?>>> LeerComando(SqlCommand cmd, CancellationToken ct)
+{
+    var lista = new List<Dictionary<string, object?>>();
     await using var lector = await cmd.ExecuteReaderAsync(ct);
     while (await lector.ReadAsync(ct))
     {
@@ -468,7 +497,7 @@ static async Task<IResult> EliminarRegistro(Conexion bd, HttpContext ctx, int id
     await using var tx = (SqlTransaction)await con.BeginTransactionAsync(ct);
     using var cmd = Comando(consulta, con, tx); cmd.Parameters.AddWithValue("@id", id);
     if (await cmd.ExecuteNonQueryAsync(ct) == 0) return Results.NotFound(new { mensaje = "Registro no encontrado o inactivo." });
-    await Registrar(con, tx, Usuario(ctx).IdUsuario, modulo, accion, "ID: " + id, ct);
+    await Registrar(con, tx, Usuario(ctx).IdUsuario, modulo, accion, "ID: " + id + (modulo == "Usuarios" ? " " + Origen(ctx) : ""), ct);
     await tx.CommitAsync(ct); return Results.NoContent();
 }
 static async Task<IResult> GuardarUsuario(Conexion bd, HttpContext ctx, int? id, UsuarioDatos datos, CancellationToken ct)
@@ -497,7 +526,7 @@ static async Task<IResult> GuardarUsuario(Conexion bd, HttpContext ctx, int? id,
         nuevoId = id.Value;
     }
     else nuevoId = Convert.ToInt32(await cmd.ExecuteScalarAsync(ct));
-    await Registrar(con, tx, Usuario(ctx).IdUsuario, "Usuarios", id.HasValue ? "Actualizar" : "Registrar", "ID: " + nuevoId, ct);
+    await Registrar(con, tx, Usuario(ctx).IdUsuario, "Usuarios", id.HasValue ? "Actualizar" : "Registrar", "ID: " + nuevoId + " " + Origen(ctx), ct);
     await tx.CommitAsync(ct);
     return id.HasValue ? Results.NoContent() : Results.Created($"/usuarios/{nuevoId}", new { idUsuario = nuevoId });
 }

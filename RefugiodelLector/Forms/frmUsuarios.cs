@@ -1,7 +1,10 @@
 using System.Windows.Forms;
 using System;
 using System.Data;
-using System.Data.SqlClient;
+using System.Threading.Tasks;
+using System.IO;
+using System.Text;
+using System.Linq;
 
 namespace RefugiodelLector.Forms
 {
@@ -9,29 +12,34 @@ namespace RefugiodelLector.Forms
     {
         private UsuarioBD usuarioBD = new UsuarioBD();
         private int idUsuario = 0;
+        private bool ocupado;
 
         public frmUsuarios()
         {
             InitializeComponent();
             LimpiarCampos();
+            btnReporte.Click += btnReporte_Click;
         }
 
         // Se cargan los datos al abrir la pantalla.
-        private void frmUsuarios_Load(object sender, EventArgs e)
+        private async void frmUsuarios_Load(object sender, EventArgs e)
+        { await Ejecutar(CargarUsuarios); }
+
+        private async Task CargarUsuarios()
         {
-            CargarUsuarios();
+            DataTable tabla = await usuarioBD.Listar();
+            if (IsDisposed) return;
+            dgvUsuarios.DataSource = tabla;
+            LimpiarCampos();
         }
 
-        // Se cargan los datos en la pantalla.
-        private void CargarUsuarios()
+        private async Task Ejecutar(Func<Task> accion)
         {
-            try
-            {
-                dgvUsuarios.DataSource = usuarioBD.Listar();
-                LimpiarCampos();
-            }
-            catch (SqlException ex) { MostrarError(ex); }
-            catch (InvalidOperationException ex) { MessageBox.Show(ex.Message); }
+            if (ocupado || IsDisposed) return;
+            ocupado = true; grpDatos.Enabled = false; dgvUsuarios.Enabled = false; btnReporte.Enabled = false;
+            try { await accion(); }
+            catch (Exception ex) { if (!IsDisposed) MessageBox.Show(ex.Message); }
+            finally { ocupado = false; if (!IsDisposed) { grpDatos.Enabled = true; dgvUsuarios.Enabled = true; btnReporte.Enabled = true; } }
         }
 
         // Se limpian los campos y se restablecen los botones.
@@ -88,29 +96,22 @@ namespace RefugiodelLector.Forms
                 MessageBox.Show("El nombre admite 100 caracteres y el usuario 50.");
                 return false;
             }
+            if (txtContrasena.Text.Length > 0 && txtContrasena.Text.Length < 8)
+            { MessageBox.Show("La contraseña debe tener al menos 8 caracteres."); return false; }
             return true;
         }
 
         // Se validan los datos y se llama al método para guardar.
-        private void btnGuardar_Click(object sender, EventArgs e)
+        private async void btnGuardar_Click(object sender, EventArgs e)
         {
             if (!ValidarCampos()) return;
-            try
-            {
-                if (usuarioBD.Insertar(LeerFormulario()))
-                {
-                    MessageBox.Show("Usuario guardado.");
-                    CargarUsuarios();
-                }
-            }
-            catch (SqlException ex) { MostrarError(ex); }
-            catch (InvalidOperationException ex) { MessageBox.Show(ex.Message); }
+            await Ejecutar(async () => { await usuarioBD.Insertar(LeerFormulario()); if (!IsDisposed) { MessageBox.Show("Usuario guardado."); await CargarUsuarios(); } });
         }
 
         // Se carga el registro seleccionado para editarlo.
         private void dgvUsuarios_CellClick(object sender, DataGridViewCellEventArgs e)
         {
-            if (e.RowIndex < 0) return; // Se ignora el clic en el encabezado de la tabla.
+            if (ocupado || e.RowIndex < 0 || dgvUsuarios.Rows[e.RowIndex].DataBoundItem == null) return; // Se ignora el clic en el encabezado de la tabla.
             DataRowView fila = (DataRowView)dgvUsuarios.Rows[e.RowIndex].DataBoundItem;
             idUsuario = Convert.ToInt32(fila["IdUsuario"]); // Se guarda el ID de la fila seleccionada.
             txtNombre.Text = fila["NombreCompleto"].ToString();
@@ -127,36 +128,17 @@ namespace RefugiodelLector.Forms
         }
 
         // Se guardan los cambios del registro seleccionado.
-        private void btnEditar_Click(object sender, EventArgs e)
+        private async void btnEditar_Click(object sender, EventArgs e)
         {
             if (idUsuario == 0 || !ValidarCampos()) return;
-            try
-            {
-                if (usuarioBD.Actualizar(LeerFormulario()))
-                {
-                    MessageBox.Show("Usuario actualizado.");
-                    CargarUsuarios();
-                }
-                else { MessageBox.Show("El usuario ya no existe."); CargarUsuarios(); }
-            }
-            catch (SqlException ex) { MostrarError(ex); }
-            catch (InvalidOperationException ex) { MessageBox.Show(ex.Message); }
+            await Ejecutar(async () => { await usuarioBD.Actualizar(LeerFormulario()); if (!IsDisposed) { MessageBox.Show("Usuario actualizado."); await CargarUsuarios(); } });
         }
 
-        // Se pide confirmación antes de desactivar.
-        private void btnDesactivar_Click(object sender, EventArgs e)
+        private async void btnDesactivar_Click(object sender, EventArgs e)
         {
-            if (idUsuario == 0) return;
-            if (MessageBox.Show("¿Desactivar el usuario seleccionado?", "Confirmar",
-                MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-            try
-            {
-                if (usuarioBD.Desactivar(idUsuario)) MessageBox.Show("Usuario desactivado.");
-                else MessageBox.Show("El usuario ya estaba inactivo o ya no existe.");
-                CargarUsuarios();
-            }
-            catch (SqlException ex) { MostrarError(ex); }
-            catch (InvalidOperationException ex) { MessageBox.Show(ex.Message); }
+            if (idUsuario == 0 || idUsuario == Sesion.IdUsuarioActual) return;
+            if (MessageBox.Show("¿Desactivar el usuario seleccionado?", "Confirmar", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            await Ejecutar(async () => { await usuarioBD.Desactivar(idUsuario); if (!IsDisposed) { MessageBox.Show("Usuario desactivado."); await CargarUsuarios(); } });
         }
 
         // Se limpian los campos o filtros.
@@ -166,14 +148,27 @@ namespace RefugiodelLector.Forms
             txtNombre.Focus();
         }
 
-        // Se muestra el mensaje del error de la base de datos.
-        private void MostrarError(SqlException ex)
+        // Reporte exportable por rol, con datos actuales de la API, sin contraseñas.
+        private async void btnReporte_Click(object sender, EventArgs e)
         {
-            if (ex.Number == 2601 || ex.Number == 2627)
-                MessageBox.Show("Ese nombre de usuario ya está registrado.");
-            else if (ex.Number == 547)
-                MessageBox.Show("Los datos no cumplen las reglas de usuarios. Revise el rol y los campos.");
-            else MessageBox.Show("No se pudo completar la operación. Revise la conexión a la base de datos.");
+            await Ejecutar(async () =>
+            {
+                DataTable usuarios = await usuarioBD.Listar();
+                if (IsDisposed) return;
+                using (var dialogo = new SaveFileDialog { Filter = "CSV (*.csv)|*.csv", FileName = "Usuarios_por_rol.csv", DefaultExt = "csv" })
+                {
+                    if (dialogo.ShowDialog(this) != DialogResult.OK) return;
+                    var csv = new StringBuilder("Rol;Activos;Inactivos;Total\r\n");
+                    foreach (string rol in new[] { "Administrador", "Vendedor" })
+                    {
+                        var filas = usuarios.AsEnumerable().Where(f => f.Field<string>("Rol") == rol).ToList();
+                        int activos = filas.Count(f => f.Field<bool>("Activo"));
+                        csv.AppendLine(rol + ";" + activos + ";" + (filas.Count - activos) + ";" + filas.Count);
+                    }
+                    File.WriteAllText(dialogo.FileName, csv.ToString(), new UTF8Encoding(true));
+                    MessageBox.Show("Reporte exportado correctamente.");
+                }
+            });
         }
     }
 }

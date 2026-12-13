@@ -13,6 +13,7 @@
         private System.Windows.Forms.Button btnProveedores;
         private System.Windows.Forms.Button btnClientes;
         private System.Windows.Forms.Button btnVentas;
+        private System.Windows.Forms.Button btnReposicion;
         private System.Windows.Forms.Button btnUsuarios;
         private System.Windows.Forms.Button btnBitacora;
         private System.Windows.Forms.Button btnCerrarSesion;
@@ -32,6 +33,7 @@
             this.btnBitacora = new System.Windows.Forms.Button();
             this.btnUsuarios = new System.Windows.Forms.Button();
             this.btnVentas = new System.Windows.Forms.Button();
+            this.btnReposicion = new System.Windows.Forms.Button();
             this.btnClientes = new System.Windows.Forms.Button();
             this.btnProveedores = new System.Windows.Forms.Button();
             this.btnCategorias = new System.Windows.Forms.Button();
@@ -51,6 +53,7 @@
             this.pnlMenu.Controls.Add(this.btnBitacora);
             this.pnlMenu.Controls.Add(this.btnUsuarios);
             this.pnlMenu.Controls.Add(this.btnVentas);
+            this.pnlMenu.Controls.Add(this.btnReposicion);
             this.pnlMenu.Controls.Add(this.btnClientes);
             this.pnlMenu.Controls.Add(this.btnProveedores);
             this.pnlMenu.Controls.Add(this.btnCategorias);
@@ -107,6 +110,17 @@
             this.btnVentas.Text = "Ventas";
             this.btnVentas.UseVisualStyleBackColor = true;
             this.btnVentas.Click += new System.EventHandler(this.btnVentas_Click);
+            this.btnReposicion.FlatAppearance.BorderSize = 0;
+            this.btnReposicion.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.btnReposicion.Font = new System.Drawing.Font("Segoe UI", 10F);
+            this.btnReposicion.ForeColor = System.Drawing.Color.White;
+            this.btnReposicion.Location = new System.Drawing.Point(0, 378);
+            this.btnReposicion.Name = "btnReposicion";
+            this.btnReposicion.Size = new System.Drawing.Size(220, 42);
+            this.btnReposicion.TabIndex = 9;
+            this.btnReposicion.Text = "Reposición";
+            this.btnReposicion.UseVisualStyleBackColor = true;
+            this.btnReposicion.Click += new System.EventHandler(this.btnReposicion_Click);
             this.btnClientes.FlatAppearance.BorderSize = 0;
             this.btnClientes.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.btnClientes.Font = new System.Drawing.Font("Segoe UI", 10F);

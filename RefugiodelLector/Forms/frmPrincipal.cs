@@ -45,6 +45,8 @@ namespace RefugiodelLector.Forms
         private void btnClientes_Click(object sender, EventArgs e) { AbrirEnPanel(new frmClientes()); }
         // Se abre el módulo seleccionado.
         private void btnVentas_Click(object sender, EventArgs e) { AbrirEnPanel(new frmVentas()); }
+        // Software IV - Persona 2: pantalla de reposición agrupada por proveedor.
+        private void btnReposicion_Click(object sender, EventArgs e) { AbrirEnPanel(new frmReposicion()); }
         // Se abre el módulo seleccionado.
         private void btnUsuarios_Click(object sender, EventArgs e)
         {

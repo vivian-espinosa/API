@@ -212,6 +212,15 @@
             this.lblDireccion.Name = "lblDireccion";
             this.lblDireccion.TabStop = false;
             this.lblDireccion.Text = "Dirección";
+            // Software IV - Persona 2: estos eventos nunca estaban conectados, por lo que los
+            // botones de la pantalla no respondían. Se conectan aquí, como en los demás formularios.
+            this.txtBuscar.TextChanged += new System.EventHandler(this.txtBuscar_TextChanged);
+            this.btnGuardar.Click += new System.EventHandler(this.btnGuardar_Click);
+            this.btnEditar.Click += new System.EventHandler(this.btnEditar_Click);
+            this.btnEliminar.Click += new System.EventHandler(this.btnEliminar_Click);
+            this.btnLimpiar.Click += new System.EventHandler(this.btnLimpiar_Click);
+            this.dgvProveedores.CellClick += new System.Windows.Forms.DataGridViewCellEventHandler(this.dgvProveedores_CellClick);
+            this.Load += new System.EventHandler(this.frmProveedores_Load);
             this.grpDatos.ResumeLayout(false);
             this.grpDatos.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)(this.dgvProveedores)).EndInit();

@@ -11,6 +11,7 @@ namespace RefugiodelLector.Forms
         private readonly ProveedorBD proveedorBD = new ProveedorBD();
         private int idProveedor = 0;
         private bool ocupado;
+        private string ultimoBusqueda = "";
 
         public frmProveedores()
         {
@@ -26,6 +27,7 @@ namespace RefugiodelLector.Forms
         {
             DataTable tabla = await proveedorBD.ListarAsync(txtBuscar.Text.Trim());
             if (IsDisposed) return;
+            ultimoBusqueda = txtBuscar.Text.Trim(); // Se anota con qué texto se consultó.
             dgvProveedores.DataSource = tabla;
             LimpiarCampos();
         }
@@ -35,18 +37,28 @@ namespace RefugiodelLector.Forms
         {
             if (ocupado || IsDisposed) return;
             ocupado = true;
-            grpDatos.Enabled = false; dgvProveedores.Enabled = false; txtBuscar.Enabled = false;
+            // El cuadro de búsqueda NO se deshabilita: al apagarlo perdía el foco y había que
+            // volver a hacer clic en cada letra.
+            grpDatos.Enabled = false; dgvProveedores.Enabled = false;
             try { await accion(); }
-            catch (ExcepcionApi ex) { if (!IsDisposed) MessageBox.Show(ex.Codigo == 404 ? "El registro ya no existe. Actualice el listado." : ex.Message, "Proveedores"); }
+            catch (ExcepcionApi ex) { if (!IsDisposed) MessageBox.Show(MensajeDe(ex), "Proveedores"); }
             catch (InvalidOperationException ex) { if (!IsDisposed) MessageBox.Show(ex.Message, "Proveedores"); }
             finally
             {
                 ocupado = false;
                 if (!IsDisposed)
                 {
-                    grpDatos.Enabled = true; dgvProveedores.Enabled = true; txtBuscar.Enabled = true;
+                    grpDatos.Enabled = true; dgvProveedores.Enabled = true;
                 }
             }
+        }
+
+        // Mensajes propios del módulo para los códigos que la API devuelve con texto genérico.
+        private static string MensajeDe(ExcepcionApi ex)
+        {
+            if (ex.Codigo == 404) return "El registro ya no existe. Actualice el listado.";
+            if (ex.Codigo == 409) return "Ya existe un proveedor con ese nombre. Si es el mismo, actualícelo en lugar de crearlo.";
+            return ex.Message;
         }
 
         // Se limpian los campos y se restablecen los botones.
@@ -188,8 +200,13 @@ namespace RefugiodelLector.Forms
             txtNombre.Focus();
         }
 
-        // Se actualiza la búsqueda al escribir.
+        // Se actualiza la búsqueda al escribir: se espera a la consulta en curso y se usa
+        // siempre el texto más reciente, sin apagar el cuadro (eso cortaba la escritura).
         private async void txtBuscar_TextChanged(object sender, EventArgs e)
-        { await Ejecutar(CargarProveedores); }
+        {
+            while (ocupado && !IsDisposed) await Task.Delay(60);
+            if (IsDisposed || txtBuscar.Text.Trim() == ultimoBusqueda) return;
+            await Ejecutar(CargarProveedores);
+        }
     }
 }

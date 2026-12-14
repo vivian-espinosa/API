@@ -15,6 +15,7 @@ namespace RefugiodelLector.Forms
         private System.Windows.Forms.Button btnEditar;
         private System.Windows.Forms.Button btnEliminar;
         private System.Windows.Forms.Button btnLimpiar;
+        private System.Windows.Forms.Button btnReporte;
         private System.Windows.Forms.DataGridView dgvCategorias;
         protected override void Dispose(bool disposing){ if(disposing && (components!=null)) components.Dispose(); base.Dispose(disposing);}        
         private void InitializeComponent()
@@ -31,6 +32,7 @@ namespace RefugiodelLector.Forms
             this.btnEditar = new System.Windows.Forms.Button();
             this.btnEliminar = new System.Windows.Forms.Button();
             this.btnLimpiar = new System.Windows.Forms.Button();
+            this.btnReporte = new System.Windows.Forms.Button();
             this.dgvCategorias = new System.Windows.Forms.DataGridView();
             this.dataGridViewTextBoxColumn1 = new System.Windows.Forms.DataGridViewTextBoxColumn();
             this.dataGridViewTextBoxColumn2 = new System.Windows.Forms.DataGridViewTextBoxColumn();
@@ -134,6 +136,15 @@ namespace RefugiodelLector.Forms
             this.btnLimpiar.TabIndex = 7;
             this.btnLimpiar.Text = "Limpiar";
             this.btnLimpiar.UseVisualStyleBackColor = false;
+            this.btnReporte.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(232)))), ((int)(((byte)(222)))), ((int)(((byte)(211)))));
+            this.btnReporte.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.btnReporte.Location = new System.Drawing.Point(33, 575);
+            this.btnReporte.Name = "btnReporte";
+            this.btnReporte.Click += btnReporte_Click;
+            this.btnReporte.Size = new System.Drawing.Size(341, 37);
+            this.btnReporte.TabIndex = 7;
+            this.btnReporte.Text = "Exportar catálogo por categoría (CSV)";
+            this.btnReporte.UseVisualStyleBackColor = false;
             this.dgvCategorias.BackgroundColor = System.Drawing.Color.White;
             this.dgvCategorias.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize;
             this.dgvCategorias.Columns.AddRange(new System.Windows.Forms.DataGridViewColumn[] {
@@ -167,6 +178,7 @@ namespace RefugiodelLector.Forms
             this.Controls.Add(this.txtBuscar);
             this.Controls.Add(this.grpDatos);
             this.Controls.Add(this.dgvCategorias);
+            this.Controls.Add(this.btnReporte);
             this.Font = new System.Drawing.Font("Segoe UI", 9F);
             this.Name = "frmCategorias";
             this.Text = "Categorías";

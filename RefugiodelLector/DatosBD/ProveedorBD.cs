@@ -1,156 +1,87 @@
 using System;
 using System.Data;
-using System.Data.SqlClient;
+using System.Net.Http;
+using System.Threading.Tasks;
 
 namespace RefugiodelLector
 {
-    public class ProveedorBD : ConexionBD
+    // Software IV - Persona 2: Proveedores ya no consultan SQL Server.
+    // Los datos viajan por HTTP/JSON con ClienteApi y la API es quien accede a la base de datos
+    // y quien registra la bitácora (no se duplica el registro de auditoría desde el escritorio).
+    public class ProveedorBD
     {
-        // Se consultan los registros según los filtros.
+        // Se consultan los registros desde GET /proveedores; el filtro de texto se aplica aquí,
+        // sobre la respuesta recibida, porque la API devuelve todos los proveedores.
         public DataTable Listar(string buscar)
         {
-            cmd.Parameters.Clear(); // Se borran los parámetros anteriores para no mezclarlos con esta consulta.
-            cmd.CommandText = "SELECT IdProveedor, Nombre, Telefono, Correo, Direccion " +
-                "FROM Proveedores WHERE Nombre LIKE @buscar ORDER BY IdProveedor ASC";
-            cmd.Parameters.AddWithValue("@buscar", "%" + buscar + "%"); // El parámetro recibe el valor por separado, sin pegarlo al texto SQL.
-            DataSet ds = new DataSet();
-            using (SqlDataAdapter da = new SqlDataAdapter(cmd)) // El adaptador ejecuta la consulta y permite cargar sus resultados en una tabla.
-            {
-                da.Fill(ds);
-            }
-            return ds.Tables[0]; // Se devuelve la primera tabla del DataSet.
+            return ListarAsync(buscar).GetAwaiter().GetResult();
         }
 
-        // Se guarda el registro nuevo y se anota en la bitácora.
+        public async Task<DataTable> ListarAsync(string buscar)
+        {
+            ProveedorApi[] lista = await ClienteApi.Peticion<ProveedorApi[]>(HttpMethod.Get, "proveedores");
+            DataTable tabla = new DataTable();
+            tabla.Columns.Add("IdProveedor", typeof(int));
+            tabla.Columns.Add("Nombre");
+            tabla.Columns.Add("Telefono");
+            tabla.Columns.Add("Correo");
+            tabla.Columns.Add("Direccion");
+            string filtro = (buscar ?? "").Trim();
+            foreach (ProveedorApi p in lista ?? new ProveedorApi[0])
+            {
+                if (filtro.Length > 0 && (p.nombre ?? "").IndexOf(filtro, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                tabla.Rows.Add(p.idProveedor, p.nombre, p.telefono, p.correo, p.direccion);
+            }
+            return tabla;
+        }
+
+        // POST /proveedores: la API valida los campos, guarda y anota la bitácora.
         public bool Insertar(Proveedor p)
         {
-            cmd.Parameters.Clear();
-            cmd.CommandText = "INSERT INTO Proveedores (Nombre, Telefono, Correo, Direccion) " +
-                "VALUES (@nombre, @telefono, @correo, @direccion)";
-            cmd.Parameters.AddWithValue("@nombre", p.Nombre);
-            cmd.Parameters.AddWithValue("@telefono", p.Telefono);
-            cmd.Parameters.AddWithValue("@correo", p.Correo);
-            cmd.Parameters.AddWithValue("@direccion", p.Direccion);
-            if (!Sesion.IdUsuarioActual.HasValue) // HasValue indica si el ID tiene un número en lugar de null.
-                throw new InvalidOperationException("Debe iniciar sesión antes de guardar cambios.");
-            try
-            {
-                con.Open();
-                // Se inicia la transacción para guardar todos los cambios juntos.
-                using (SqlTransaction transaccion = con.BeginTransaction())
-                {
-                    cmd.Transaction = transaccion; // Las instrucciones de cmd usarán esta misma transacción.
-                    try
-                    {
-                        int filas = cmd.ExecuteNonQuery(); // ExecuteNonQuery devuelve la cantidad de filas afectadas por el cambio.
-                        if (filas > 0)
-                        {
-                            Bitacora entrada = new Bitacora();
-                            entrada.IdUsuario = Sesion.IdUsuarioActual;
-                            entrada.Modulo = "Proveedores";
-                            entrada.Accion = "Insertar";
-                            entrada.Descripcion = "Proveedor creado: " + p.Nombre;
-                            BitacoraBD.Registrar(con, transaccion, entrada); // La bitácora se guarda junto con el cambio, dentro de la misma transacción.
-                        }
-                        transaccion.Commit(); // Se confirman los cambios en la base de datos.
-                        return filas > 0;
-                    }
-                    catch
-                    {
-                        transaccion.Rollback(); // Se deshacen los cambios de la transacción si ocurrió un error.
-                        throw;
-                    }
-                    finally { cmd.Transaction = null; } // Se quita la transacción del comando cuando ya terminó.
-                }
-            }
-            finally { con.Close(); }
+            InsertarAsync(p).GetAwaiter().GetResult();
+            return true;
         }
 
-        // Se actualiza el registro según su ID.
+        public async Task InsertarAsync(Proveedor p)
+        {
+            // El ID lo asigna la base de datos; se envía en 0 como exige la API.
+            await ClienteApi.Peticion<object>(HttpMethod.Post, "proveedores",
+                new { IdProveedor = 0, p.Nombre, p.Telefono, p.Correo, p.Direccion });
+        }
+
+        // PUT /proveedores/{id}: la API valida que el ID de la ruta y el del cuerpo coincidan.
         public bool Actualizar(Proveedor p)
         {
-            cmd.Parameters.Clear();
-            cmd.CommandText = "UPDATE Proveedores SET Nombre = @nombre, Telefono = @telefono, " +
-                "Correo = @correo, Direccion = @direccion WHERE IdProveedor = @id";
-            cmd.Parameters.AddWithValue("@nombre", p.Nombre);
-            cmd.Parameters.AddWithValue("@telefono", p.Telefono);
-            cmd.Parameters.AddWithValue("@correo", p.Correo);
-            cmd.Parameters.AddWithValue("@direccion", p.Direccion);
-            cmd.Parameters.AddWithValue("@id", p.IdProveedor);
-            if (!Sesion.IdUsuarioActual.HasValue)
-                throw new InvalidOperationException("Debe iniciar sesión antes de guardar cambios.");
-            try
-            {
-                con.Open();
-                // Se inicia la transacción para guardar todos los cambios juntos.
-                using (SqlTransaction transaccion = con.BeginTransaction())
-                {
-                    cmd.Transaction = transaccion;
-                    try
-                    {
-                        int filas = cmd.ExecuteNonQuery();
-                        if (filas > 0)
-                        {
-                            Bitacora entrada = new Bitacora();
-                            entrada.IdUsuario = Sesion.IdUsuarioActual;
-                            entrada.Modulo = "Proveedores";
-                            entrada.Accion = "Actualizar";
-                            entrada.Descripcion = "Proveedor actualizado. ID: " + p.IdProveedor;
-                            BitacoraBD.Registrar(con, transaccion, entrada);
-                        }
-                        transaccion.Commit(); // Se confirman los cambios en la base de datos.
-                        return filas > 0;
-                    }
-                    catch
-                    {
-                        transaccion.Rollback();
-                        throw;
-                    }
-                    finally { cmd.Transaction = null; }
-                }
-            }
-            finally { con.Close(); }
+            ActualizarAsync(p).GetAwaiter().GetResult();
+            return true;
         }
 
-        // Se elimina por ID, siempre que no tenga registros relacionados.
+        public async Task ActualizarAsync(Proveedor p)
+        {
+            await ClienteApi.Peticion<object>(HttpMethod.Put, "proveedores/" + p.IdProveedor,
+                new { p.IdProveedor, p.Nombre, p.Telefono, p.Correo, p.Direccion });
+        }
+
+        // DELETE /proveedores/{id}: si tiene productos asociados la API responde 400 y no se borra nada.
         public bool Eliminar(int id)
         {
-            cmd.Parameters.Clear();
-            cmd.CommandText = "DELETE FROM Proveedores WHERE IdProveedor = @id";
-            cmd.Parameters.AddWithValue("@id", id);
-            if (!Sesion.IdUsuarioActual.HasValue)
-                throw new InvalidOperationException("Debe iniciar sesión antes de guardar cambios.");
-            try
-            {
-                con.Open();
-                // Se inicia la transacción para guardar todos los cambios juntos.
-                using (SqlTransaction transaccion = con.BeginTransaction())
-                {
-                    cmd.Transaction = transaccion;
-                    try
-                    {
-                        int filas = cmd.ExecuteNonQuery();
-                        if (filas > 0)
-                        {
-                            Bitacora entrada = new Bitacora();
-                            entrada.IdUsuario = Sesion.IdUsuarioActual;
-                            entrada.Modulo = "Proveedores";
-                            entrada.Accion = "Eliminar";
-                            entrada.Descripcion = "Proveedor eliminado. ID: " + id;
-                            BitacoraBD.Registrar(con, transaccion, entrada);
-                        }
-                        transaccion.Commit(); // Se confirman los cambios en la base de datos.
-                        return filas > 0;
-                    }
-                    catch
-                    {
-                        transaccion.Rollback();
-                        throw;
-                    }
-                    finally { cmd.Transaction = null; }
-                }
-            }
-            finally { con.Close(); }
+            EliminarAsync(id).GetAwaiter().GetResult();
+            return true;
+        }
+
+        public async Task EliminarAsync(int id)
+        {
+            await ClienteApi.Peticion<object>(HttpMethod.Delete, "proveedores/" + id);
+        }
+
+        // Forma de un proveedor tal como la devuelve GET /proveedores (JSON en minúsculas).
+        public class ProveedorApi
+        {
+            public int idProveedor { get; set; }
+            public string nombre { get; set; }
+            public string telefono { get; set; }
+            public string correo { get; set; }
+            public string direccion { get; set; }
         }
     }
 }

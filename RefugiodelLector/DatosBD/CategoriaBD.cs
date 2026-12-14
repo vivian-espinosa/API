@@ -1,152 +1,83 @@
 using System;
 using System.Data;
-using System.Data.SqlClient;
+using System.Net.Http;
+using System.Threading.Tasks;
 
 namespace RefugiodelLector
 {
-    public class CategoriaBD : ConexionBD
+    // Software IV - Persona 2: Categorías ya no consultan SQL Server.
+    // Los datos viajan por HTTP/JSON con ClienteApi y la API es quien accede a la base de datos
+    // y quien registra la bitácora (no se duplica el registro de auditoría desde el escritorio).
+    public class CategoriaBD
     {
-        // Se consultan los registros según los filtros.
+        // Se consultan los registros desde GET /categorias; el filtro de texto se aplica aquí,
+        // sobre la respuesta recibida, porque la API devuelve todas las categorías activas.
         public DataTable Listar(string buscar)
         {
-            cmd.Parameters.Clear(); // Se borran los parámetros anteriores para no mezclarlos con esta consulta.
-            cmd.CommandText = "SELECT IdCategoria, Nombre, Descripcion FROM Categorias " +
-                "WHERE Nombre LIKE @buscar ORDER BY IdCategoria ASC";
-            cmd.Parameters.AddWithValue("@buscar", "%" + buscar + "%"); // El parámetro recibe el valor por separado, sin pegarlo al texto SQL.
-            DataSet ds = new DataSet();
-            using (SqlDataAdapter da = new SqlDataAdapter(cmd)) // El adaptador ejecuta la consulta y permite cargar sus resultados en una tabla.
-            {
-                da.Fill(ds);
-            }
-            return ds.Tables[0]; // Se devuelve la primera tabla del DataSet.
+            return ListarAsync(buscar).GetAwaiter().GetResult();
         }
 
-        // Se guarda el registro nuevo y se anota en la bitácora.
+        public async Task<DataTable> ListarAsync(string buscar)
+        {
+            CategoriaApi[] lista = await ClienteApi.Peticion<CategoriaApi[]>(HttpMethod.Get, "categorias");
+            DataTable tabla = new DataTable();
+            tabla.Columns.Add("IdCategoria", typeof(int));
+            tabla.Columns.Add("Nombre");
+            tabla.Columns.Add("Descripcion");
+            string filtro = (buscar ?? "").Trim();
+            foreach (CategoriaApi c in lista ?? new CategoriaApi[0])
+            {
+                if (filtro.Length > 0 && (c.nombre ?? "").IndexOf(filtro, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                tabla.Rows.Add(c.idCategoria, c.nombre, c.descripcion);
+            }
+            return tabla;
+        }
+
+        // POST /categorias: la API valida los campos, guarda y anota la bitácora.
         public bool Insertar(Categoria c)
         {
-            cmd.Parameters.Clear();
-            cmd.CommandText = "INSERT INTO Categorias (Nombre, Descripcion) " +
-                "VALUES (@nombre, @descripcion)";
-            cmd.Parameters.AddWithValue("@nombre", c.Nombre);
-            cmd.Parameters.AddWithValue("@descripcion", c.Descripcion);
-            if (!Sesion.IdUsuarioActual.HasValue) // HasValue indica si el ID tiene un número en lugar de null.
-                throw new InvalidOperationException("Debe iniciar sesión antes de guardar cambios.");
-            try
-            {
-                con.Open();
-                // Se inicia la transacción para guardar todos los cambios juntos.
-                using (SqlTransaction transaccion = con.BeginTransaction())
-                {
-                    cmd.Transaction = transaccion; // Las instrucciones de cmd usarán esta misma transacción.
-                    try
-                    {
-                        int filas = cmd.ExecuteNonQuery(); // ExecuteNonQuery devuelve la cantidad de filas afectadas por el cambio.
-                        if (filas > 0)
-                        {
-                            Bitacora entrada = new Bitacora();
-                            entrada.IdUsuario = Sesion.IdUsuarioActual;
-                            entrada.Modulo = "Categorias";
-                            entrada.Accion = "Insertar";
-                            entrada.Descripcion = "Categoría creada: " + c.Nombre;
-                            BitacoraBD.Registrar(con, transaccion, entrada); // La bitácora se guarda junto con el cambio, dentro de la misma transacción.
-                        }
-                        transaccion.Commit(); // Se confirman los cambios en la base de datos.
-                        return filas > 0;
-                    }
-                    catch
-                    {
-                        transaccion.Rollback(); // Se deshacen los cambios de la transacción si ocurrió un error.
-                        throw;
-                    }
-                    finally { cmd.Transaction = null; } // Se quita la transacción del comando cuando ya terminó.
-                }
-            }
-            finally { con.Close(); }
+            InsertarAsync(c).GetAwaiter().GetResult();
+            return true;
         }
 
-        // Se actualiza el registro según su ID.
+        public async Task InsertarAsync(Categoria c)
+        {
+            // El ID lo asigna la base de datos; se envía en 0 como exige la API.
+            await ClienteApi.Peticion<object>(HttpMethod.Post, "categorias",
+                new { IdCategoria = 0, c.Nombre, c.Descripcion });
+        }
+
+        // PUT /categorias/{id}: la API valida que el ID de la ruta y el del cuerpo coincidan.
         public bool Actualizar(Categoria c)
         {
-            cmd.Parameters.Clear();
-            cmd.CommandText = "UPDATE Categorias SET Nombre = @nombre, " +
-                "Descripcion = @descripcion WHERE IdCategoria = @id";
-            cmd.Parameters.AddWithValue("@nombre", c.Nombre);
-            cmd.Parameters.AddWithValue("@descripcion", c.Descripcion);
-            cmd.Parameters.AddWithValue("@id", c.IdCategoria);
-            if (!Sesion.IdUsuarioActual.HasValue)
-                throw new InvalidOperationException("Debe iniciar sesión antes de guardar cambios.");
-            try
-            {
-                con.Open();
-                // Se inicia la transacción para guardar todos los cambios juntos.
-                using (SqlTransaction transaccion = con.BeginTransaction())
-                {
-                    cmd.Transaction = transaccion;
-                    try
-                    {
-                        int filas = cmd.ExecuteNonQuery();
-                        if (filas > 0)
-                        {
-                            Bitacora entrada = new Bitacora();
-                            entrada.IdUsuario = Sesion.IdUsuarioActual;
-                            entrada.Modulo = "Categorias";
-                            entrada.Accion = "Actualizar";
-                            entrada.Descripcion = "Categoría actualizada. ID: " + c.IdCategoria;
-                            BitacoraBD.Registrar(con, transaccion, entrada);
-                        }
-                        transaccion.Commit(); // Se confirman los cambios en la base de datos.
-                        return filas > 0;
-                    }
-                    catch
-                    {
-                        transaccion.Rollback();
-                        throw;
-                    }
-                    finally { cmd.Transaction = null; }
-                }
-            }
-            finally { con.Close(); }
+            ActualizarAsync(c).GetAwaiter().GetResult();
+            return true;
         }
 
-        // Se elimina por ID, siempre que no tenga registros relacionados.
+        public async Task ActualizarAsync(Categoria c)
+        {
+            await ClienteApi.Peticion<object>(HttpMethod.Put, "categorias/" + c.IdCategoria,
+                new { c.IdCategoria, c.Nombre, c.Descripcion });
+        }
+
+        // DELETE /categorias/{id}: si tiene productos asociados la API responde 400 y no se borra nada.
         public bool Eliminar(int id)
         {
-            cmd.Parameters.Clear();
-            cmd.CommandText = "DELETE FROM Categorias WHERE IdCategoria = @id";
-            cmd.Parameters.AddWithValue("@id", id);
-            if (!Sesion.IdUsuarioActual.HasValue)
-                throw new InvalidOperationException("Debe iniciar sesión antes de guardar cambios.");
-            try
-            {
-                con.Open();
-                // Se inicia la transacción para guardar todos los cambios juntos.
-                using (SqlTransaction transaccion = con.BeginTransaction())
-                {
-                    cmd.Transaction = transaccion;
-                    try
-                    {
-                        int filas = cmd.ExecuteNonQuery();
-                        if (filas > 0)
-                        {
-                            Bitacora entrada = new Bitacora();
-                            entrada.IdUsuario = Sesion.IdUsuarioActual;
-                            entrada.Modulo = "Categorias";
-                            entrada.Accion = "Eliminar";
-                            entrada.Descripcion = "Categoría eliminada. ID: " + id;
-                            BitacoraBD.Registrar(con, transaccion, entrada);
-                        }
-                        transaccion.Commit(); // Se confirman los cambios en la base de datos.
-                        return filas > 0;
-                    }
-                    catch
-                    {
-                        transaccion.Rollback();
-                        throw;
-                    }
-                    finally { cmd.Transaction = null; }
-                }
-            }
-            finally { con.Close(); }
+            EliminarAsync(id).GetAwaiter().GetResult();
+            return true;
+        }
+
+        public async Task EliminarAsync(int id)
+        {
+            await ClienteApi.Peticion<object>(HttpMethod.Delete, "categorias/" + id);
+        }
+
+        // Forma de una categoría tal como la devuelve GET /categorias (JSON en minúsculas).
+        public class CategoriaApi
+        {
+            public int idCategoria { get; set; }
+            public string nombre { get; set; }
+            public string descripcion { get; set; }
         }
     }
 }

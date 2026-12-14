@@ -1,13 +1,17 @@
-using System.Windows.Forms;
 using System;
-using System.Data.SqlClient;
+using System.Data;
+using System.Threading.Tasks;
+using System.Windows.Forms;
 
 namespace RefugiodelLector.Forms
 {
     public partial class frmProveedores : Form
     {
-        private ProveedorBD proveedorBD = new ProveedorBD();
+        // Software IV - Persona 2: los proveedores se consumen por HTTP desde la API.
+        private readonly ProveedorBD proveedorBD = new ProveedorBD();
         private int idProveedor = 0;
+        private bool ocupado;
+        private string ultimoBusqueda = "";
 
         public frmProveedores()
         {
@@ -16,23 +20,45 @@ namespace RefugiodelLector.Forms
         }
 
         // Se cargan los datos al abrir la pantalla.
-        private void frmProveedores_Load(object sender, EventArgs e)
+        private async void frmProveedores_Load(object sender, EventArgs e)
+        { await Ejecutar(CargarProveedores); }
+
+        private async Task CargarProveedores()
         {
-            CargarProveedores();
+            DataTable tabla = await proveedorBD.ListarAsync(txtBuscar.Text.Trim());
+            if (IsDisposed) return;
+            ultimoBusqueda = txtBuscar.Text.Trim(); // Se anota con qué texto se consultó.
+            dgvProveedores.DataSource = tabla;
+            LimpiarCampos();
         }
 
-        // Se cargan los datos en la pantalla.
-        private void CargarProveedores()
+        // Evita dobles clics y consultas simultáneas; los mensajes salen desde la API.
+        private async Task Ejecutar(Func<Task> accion)
         {
-            try
+            if (ocupado || IsDisposed) return;
+            ocupado = true;
+            // El cuadro de búsqueda NO se deshabilita: al apagarlo perdía el foco y había que
+            // volver a hacer clic en cada letra.
+            grpDatos.Enabled = false; dgvProveedores.Enabled = false;
+            try { await accion(); }
+            catch (ExcepcionApi ex) { if (!IsDisposed) MessageBox.Show(MensajeDe(ex), "Proveedores"); }
+            catch (InvalidOperationException ex) { if (!IsDisposed) MessageBox.Show(ex.Message, "Proveedores"); }
+            finally
             {
-                dgvProveedores.DataSource = proveedorBD.Listar(txtBuscar.Text.Trim());
-                LimpiarCampos();
+                ocupado = false;
+                if (!IsDisposed)
+                {
+                    grpDatos.Enabled = true; dgvProveedores.Enabled = true;
+                }
             }
-            catch (SqlException ex)
-            {
-                MostrarError(ex);
-            }
+        }
+
+        // Mensajes propios del módulo para los códigos que la API devuelve con texto genérico.
+        private static string MensajeDe(ExcepcionApi ex)
+        {
+            if (ex.Codigo == 404) return "El registro ya no existe. Actualice el listado.";
+            if (ex.Codigo == 409) return "Ya existe un proveedor con ese nombre. Si es el mismo, actualícelo en lugar de crearlo.";
+            return ex.Message;
         }
 
         // Se limpian los campos y se restablecen los botones.
@@ -111,72 +137,60 @@ namespace RefugiodelLector.Forms
             return true;
         }
 
-        // Se validan los datos y se llama al método para guardar.
-        private void btnGuardar_Click(object sender, EventArgs e)
+        // Se validan los datos y se envía POST /proveedores a la API.
+        private async void btnGuardar_Click(object sender, EventArgs e)
         {
             if (!ValidarCampos()) return;
-            try
+            await Ejecutar(async () =>
             {
-                if (proveedorBD.Insertar(LeerFormulario()))
-                {
-                    MessageBox.Show("Proveedor guardado.");
-                    CargarProveedores();
-                }
-            }
-            catch (SqlException ex) { MostrarError(ex); }
-            catch (InvalidOperationException ex) { MessageBox.Show(ex.Message); }
+                await proveedorBD.InsertarAsync(LeerFormulario());
+                if (!IsDisposed) { MessageBox.Show("Proveedor guardado."); await CargarProveedores(); }
+            });
         }
 
         // Se carga el registro seleccionado para editarlo.
         private void dgvProveedores_CellClick(object sender, DataGridViewCellEventArgs e)
         {
-            if (e.RowIndex < 0) return; // Se ignora el clic en el encabezado de la tabla.
-            DataGridViewRow fila = dgvProveedores.Rows[e.RowIndex];
-            idProveedor = Convert.ToInt32(fila.Cells["Id"].Value); // Se guarda el ID de la fila seleccionada.
-            txtNombre.Text = fila.Cells["Nombre"].Value.ToString();
-            txtTelefono.Text = fila.Cells["Telefono"].Value.ToString();
-            txtCorreo.Text = fila.Cells["Correo"].Value.ToString();
-            txtDireccion.Text = fila.Cells["Direccion"].Value.ToString();
+            if (ocupado || e.RowIndex < 0 || dgvProveedores.Rows[e.RowIndex].DataBoundItem == null) return; // Se ignora el clic en el encabezado de la tabla.
+            DataRowView fila = (DataRowView)dgvProveedores.Rows[e.RowIndex].DataBoundItem;
+            idProveedor = Convert.ToInt32(fila["IdProveedor"]); // Se guarda el ID de la fila seleccionada.
+            txtNombre.Text = Convert.ToString(fila["Nombre"]);
+            txtTelefono.Text = Convert.ToString(fila["Telefono"]);
+            txtCorreo.Text = Convert.ToString(fila["Correo"]);
+            txtDireccion.Text = Convert.ToString(fila["Direccion"]);
             btnGuardar.Enabled = false;
             btnEditar.Enabled = true;
             btnEliminar.Enabled = true;
         }
 
-        // Se guardan los cambios del registro seleccionado.
-        private void btnEditar_Click(object sender, EventArgs e)
+        // Se guardan los cambios del registro seleccionado con PUT /proveedores/{id}.
+        private async void btnEditar_Click(object sender, EventArgs e)
         {
             if (idProveedor == 0 || !ValidarCampos()) return;
-            try
+            await Ejecutar(async () =>
             {
-                if (proveedorBD.Actualizar(LeerFormulario()))
-                {
-                    MessageBox.Show("Proveedor actualizado.");
-                    CargarProveedores();
-                }
-                else MessageBox.Show("El proveedor ya no existe. Actualice el listado.");
-            }
-            catch (SqlException ex) { MostrarError(ex); }
-            catch (InvalidOperationException ex) { MessageBox.Show(ex.Message); }
+                await proveedorBD.ActualizarAsync(LeerFormulario());
+                if (!IsDisposed) { MessageBox.Show("Proveedor actualizado."); await CargarProveedores(); }
+            });
         }
 
-        // Se pide confirmación antes de eliminar.
-        private void btnEliminar_Click(object sender, EventArgs e)
+        // Se pide confirmación antes de eliminar: la API hace el DELETE físico.
+        private async void btnEliminar_Click(object sender, EventArgs e)
         {
             if (idProveedor == 0) return;
             DialogResult respuesta = MessageBox.Show("¿Eliminar el proveedor seleccionado?",
                 "Confirmar eliminación", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
             if (respuesta != DialogResult.Yes) return;
-            try
+            await Ejecutar(async () =>
             {
-                if (proveedorBD.Eliminar(idProveedor))
+                try { await proveedorBD.EliminarAsync(idProveedor); }
+                catch (ExcepcionApi ex) when (ex.Codigo == 400) // Tiene productos asociados.
                 {
-                    MessageBox.Show("Proveedor eliminado.");
-                    CargarProveedores();
+                    if (!IsDisposed) MessageBox.Show("No puede eliminar este proveedor porque tiene productos asociados.", "Proveedores");
+                    return;
                 }
-                else MessageBox.Show("El proveedor ya no existe. Actualice el listado.");
-            }
-            catch (SqlException ex) { MostrarError(ex); }
-            catch (InvalidOperationException ex) { MessageBox.Show(ex.Message); }
+                if (!IsDisposed) { MessageBox.Show("Proveedor eliminado."); await CargarProveedores(); }
+            });
         }
 
         // Se limpian los campos o filtros.
@@ -186,21 +200,13 @@ namespace RefugiodelLector.Forms
             txtNombre.Focus();
         }
 
-        // Se actualiza la búsqueda al escribir.
-        private void txtBuscar_TextChanged(object sender, EventArgs e)
+        // Se actualiza la búsqueda al escribir: se espera a la consulta en curso y se usa
+        // siempre el texto más reciente, sin apagar el cuadro (eso cortaba la escritura).
+        private async void txtBuscar_TextChanged(object sender, EventArgs e)
         {
-            CargarProveedores();
-        }
-
-        // Se muestra el mensaje del error de la base de datos.
-        private void MostrarError(SqlException ex)
-        {
-            if (ex.Number == 547)
-                MessageBox.Show("No puede eliminar este proveedor porque tiene productos asociados.");
-            else
-                MessageBox.Show("No se pudo completar la operación. Revise la conexión a la base de datos.");
+            while (ocupado && !IsDisposed) await Task.Delay(60);
+            if (IsDisposed || txtBuscar.Text.Trim() == ultimoBusqueda) return;
+            await Ejecutar(CargarProveedores);
         }
     }
 }
-
-

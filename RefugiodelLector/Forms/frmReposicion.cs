@@ -105,9 +105,11 @@ namespace RefugiodelLector.Forms
         private void dgvReposicion_CellFormatting(object sender, DataGridViewCellFormattingEventArgs e)
         {
             if (e.RowIndex < 0) return;
-            DataGridViewRow fila = dgvReposicion.Rows[e.RowIndex];
-            if (Convert.ToString(fila.Cells["Accion"].Value) == "Reponer")
-                fila.DefaultCellStyle.BackColor = Color.FromArgb(255, 232, 232);
+            // Se lee por DataRowView: buscar por nombre de columna ("Accion") lanzaba
+            // ArgumentException porque en el DataGridView esa columna se llama "colAccion".
+            DataRowView vista = dgvReposicion.Rows[e.RowIndex].DataBoundItem as DataRowView;
+            if (vista != null && Convert.ToString(vista["Accion"]) == "Reponer")
+                e.CellStyle.BackColor = Color.FromArgb(255, 232, 232);
         }
 
         private async Task Ejecutar(Func<Task> accion)
